@@ -26,9 +26,10 @@ import { useLanguage } from '../contexts/LanguageContext';
 const getYouTubeId = (url) => {
   if (!url) return null;
   const regExp =
-    /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+    /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|live\/|shorts\/|watch\?v=|\&v=)([^#\&\?]*).*/;
   const match = url.match(regExp);
-  return match && match[2].length === 11 ? match[2] : url;
+  if (match && match[2].length === 11) return match[2];
+  return url.length === 11 ? url : null;
 };
 
 const SkeletonCard = () => {
@@ -208,7 +209,7 @@ export default function VideoListScreen({
     const rawUrl = urlFields.map((f) => item[f]).find(Boolean);
     const ytId = getYouTubeId(rawUrl);
     const thumbnailUrl = ytId
-      ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
+      ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg`
       : 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=500';
 
     return (
@@ -345,6 +346,10 @@ export default function VideoListScreen({
         onEndReached={() => {
           if (!loading && !loadingMore && hasMore && !searchQuery) loadMore();
         }}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        removeClippedSubviews
         onEndReachedThreshold={0.5}
       />
     </SafeAreaWrapper>

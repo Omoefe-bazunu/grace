@@ -78,10 +78,7 @@ export default function ContactScreen() {
 
   return (
     <SafeAreaWrapper style={{ backgroundColor: colors.background }}>
-      <TopNavigation
-        showBackButton={true}
-        title={translations.contactTitle || 'Contact Us'}
-      />
+      <TopNavigation showBackButton={true} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

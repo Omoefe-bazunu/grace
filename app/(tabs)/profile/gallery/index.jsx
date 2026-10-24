@@ -44,10 +44,7 @@ export default function GalleryScreen() {
         { flex: 1, backgroundColor: colors.background },
       ]}
     >
-      <TopNavigation
-        showBackButton={true}
-        title={translations.galleryNavTitle || 'Gallery'}
-      />
+      <TopNavigation showBackButton={true} />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1 }}
         style={{ flex: 1, backgroundColor: colors.background }}

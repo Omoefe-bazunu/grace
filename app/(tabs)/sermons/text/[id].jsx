@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   ScrollView,
@@ -19,7 +19,7 @@ import {
   Calendar,
   Volume2,
 } from 'lucide-react-native';
-import { Audio } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useLanguage } from '../../../../contexts/LanguageContext';
 import { useTheme } from '../../../../contexts/ThemeContext';
@@ -49,11 +49,10 @@ export default function SermonDetailScreen() {
   const { colors } = useTheme();
 
   const [sermon, setSermon] = useState(null);
-  const [selectedLang, setSelectedLang] = useState('en'); // ✅ moved inside component
+  const [selectedLang, setSelectedLang] = useState('en');
   const [loading, setLoading] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const [sound, setSound] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [playbackPosition, setPlaybackPosition] = useState(0);
   const [playbackDuration, setPlaybackDuration] = useState(0);
@@ -61,16 +60,33 @@ export default function SermonDetailScreen() {
   const [audioChunks, setAudioChunks] = useState([]);
   const [totalChunks, setTotalChunks] = useState(0);
 
+  const playerRef = useRef(null);
+  const subRef = useRef(null);
+
+  const releasePlayer = () => {
+    try {
+      subRef.current?.remove();
+      subRef.current = null;
+      if (playerRef.current) {
+        playerRef.current.pause();
+        playerRef.current.remove();
+        playerRef.current = null;
+      }
+    } catch (e) {
+      console.log('Error releasing player:', e);
+    }
+  };
+
   // Configure audio mode on mount
   useEffect(() => {
     const configureAudio = async () => {
       try {
-        await Audio.setAudioModeAsync({
-          playsInSilentModeIOS: true,
-          allowsRecordingIOS: false,
-          staysActiveInBackground: false,
-          shouldDuckAndroid: true,
-          playThroughEarpieceAndroid: false,
+        await setAudioModeAsync({
+          playsInSilentMode: true,
+          allowsRecording: false,
+          shouldPlayInBackground: false,
+          interruptionMode: 'duckOthers',
+          shouldRouteThroughEarpiece: false,
         });
       } catch (error) {
         console.error('Audio mode setup error:', error);
@@ -115,7 +131,6 @@ export default function SermonDetailScreen() {
             setAudioChunks(chunks);
             setTotalChunks(chunks.length);
           }
-          // ✅ Initialize selectedLang to the sermon's own language or currentLanguage
           const sermonLang = sermonData.language || 'en';
           setSelectedLang(sermonLang);
         } else {
@@ -132,9 +147,7 @@ export default function SermonDetailScreen() {
     fetchSermon();
 
     return () => {
-      if (sound) {
-        sound.unloadAsync().catch(console.error);
-      }
+      releasePlayer();
     };
   }, [id]);
 
@@ -160,18 +173,7 @@ export default function SermonDetailScreen() {
         throw new Error('No audio content received from server');
       }
 
-      if (sound) {
-        try {
-          const status = await sound.getStatusAsync();
-          if (status.isLoaded) {
-            await sound.stopAsync();
-            await sound.unloadAsync();
-          }
-        } catch (e) {
-          console.log('Error unloading previous sound:', e);
-        }
-        setSound(null);
-      }
+      releasePlayer();
 
       fileUri = `${FileSystem.cacheDirectory}tts_${Date.now()}.mp3`;
 
@@ -179,13 +181,20 @@ export default function SermonDetailScreen() {
         encoding: FileSystem.EncodingType.Base64,
       });
 
-      const { sound: newSound } = await Audio.Sound.createAsync(
+      const player = createAudioPlayer(
         { uri: fileUri },
-        { shouldPlay: true },
-        (status) => onPlaybackStatusUpdate(status, fileUri, chunkIndex),
+        { updateInterval: 250 },
       );
+      playerRef.current = player;
 
-      setSound(newSound);
+      let finished = false;
+      subRef.current = player.addListener('playbackStatusUpdate', (status) => {
+        if (finished) return;
+        if (status.didJustFinish) finished = true;
+        onPlaybackStatusUpdate(status, fileUri, chunkIndex);
+      });
+
+      player.play();
       setGenerating(false);
     } catch (error) {
       console.error('Audio playback error:', error);
@@ -207,44 +216,32 @@ export default function SermonDetailScreen() {
   };
 
   const onPlaybackStatusUpdate = (status, fileUri, chunkIndex) => {
-    if (status.isLoaded) {
-      setPlaybackPosition(status.positionMillis || 0);
-      setPlaybackDuration(status.durationMillis || 0);
+    if (!status.isLoaded) return;
 
-      if (status.didJustFinish) {
-        if (fileUri) {
-          FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(
-            console.error,
-          );
-        }
-        playChunk(chunkIndex + 1);
+    setPlaybackPosition((status.currentTime || 0) * 1000);
+    setPlaybackDuration((status.duration || 0) * 1000);
+
+    if (status.didJustFinish) {
+      if (fileUri) {
+        FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(
+          console.error,
+        );
       }
-    } else if (status.error) {
-      console.error('Playback status error:', status.error);
+      playChunk(chunkIndex + 1);
     }
   };
 
   const handleSpeak = async () => {
     try {
       if (isSpeaking && !isPaused) {
-        if (sound) {
-          const status = await sound.getStatusAsync();
-          if (status.isLoaded) {
-            await sound.pauseAsync();
-            setIsPaused(true);
-          }
-        }
+        playerRef.current?.pause();
+        setIsPaused(true);
         return;
       }
 
       if (isSpeaking && isPaused) {
-        if (sound) {
-          const status = await sound.getStatusAsync();
-          if (status.isLoaded) {
-            await sound.playAsync();
-            setIsPaused(false);
-          }
-        }
+        playerRef.current?.play();
+        setIsPaused(false);
         return;
       }
 
@@ -261,19 +258,7 @@ export default function SermonDetailScreen() {
   };
 
   const handleStop = async () => {
-    try {
-      if (sound) {
-        const status = await sound.getStatusAsync();
-        if (status.isLoaded) {
-          await sound.stopAsync();
-          await sound.unloadAsync();
-        }
-        setSound(null);
-      }
-    } catch (error) {
-      console.error('Error stopping sound:', error);
-    }
-
+    releasePlayer();
     setIsSpeaking(false);
     setIsPaused(false);
     setCurrentChunk(0);
@@ -284,36 +269,14 @@ export default function SermonDetailScreen() {
 
   const handleSkipBack = async () => {
     if (currentChunk > 0 && !generating) {
-      if (sound) {
-        try {
-          const status = await sound.getStatusAsync();
-          if (status.isLoaded) {
-            await sound.stopAsync();
-            await sound.unloadAsync();
-          }
-        } catch (e) {
-          console.log('Error during skip back:', e);
-        }
-        setSound(null);
-      }
+      releasePlayer();
       await playChunk(currentChunk - 1);
     }
   };
 
   const handleSkipForward = async () => {
     if (currentChunk < totalChunks - 1 && !generating) {
-      if (sound) {
-        try {
-          const status = await sound.getStatusAsync();
-          if (status.isLoaded) {
-            await sound.stopAsync();
-            await sound.unloadAsync();
-          }
-        } catch (e) {
-          console.log('Error during skip forward:', e);
-        }
-        setSound(null);
-      }
+      releasePlayer();
       await playChunk(currentChunk + 1);
     }
   };
@@ -385,7 +348,7 @@ export default function SermonDetailScreen() {
             {contentObj.title || translations.untitled || 'Untitled'}
           </AppText>
 
-          {/* ✅ Single date row — no duplicate */}
+          {/* Single date row */}
           <View style={styles.metaItem}>
             <Calendar size={14} color={colors.textSecondary} />
             <AppText style={[styles.metaText, { color: colors.textSecondary }]}>

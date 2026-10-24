@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,85 +8,40 @@ import {
 } from 'react-native';
 import { Play, Pause, SkipBack, SkipForward } from 'lucide-react-native';
 import { useTheme } from '../contexts/ThemeContext';
-import { Audio } from 'expo-av';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 
 export function AudioPlayer({ url, title, duration }) {
-  const [sound, setSound] = useState(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isBuffering, setIsBuffering] = useState(true);
-  const [positionMillis, setPositionMillis] = useState(0);
-  const [durationMillis, setDurationMillis] = useState(0);
   const { colors } = useTheme();
 
-  const isMounted = useRef(true);
+  const player = useAudioPlayer(url ? { uri: url } : null, {
+    updateInterval: 500,
+  });
+  const status = useAudioPlayerStatus(player);
 
-  // Load and unload the audio file
+  const isPlaying = status.playing;
+  const isBuffering = !status.isLoaded || status.isBuffering;
+  const positionMillis = (status.currentTime || 0) * 1000;
+  const durationMillis = (status.duration || 0) * 1000;
+
+  // Reset to beginning when finished
   useEffect(() => {
-    isMounted.current = true;
-    const loadSound = async () => {
-      if (!url) {
-        setSound(null);
-        return;
-      }
-      try {
-        if (sound) {
-          await sound.unloadAsync();
-        }
-        const { sound: newSound } = await Audio.Sound.createAsync(
-          { uri: url },
-          { shouldPlay: false, progressUpdateIntervalMillis: 500 },
-          onPlaybackStatusUpdate
-        );
-        if (isMounted.current) {
-          setSound(newSound);
-        }
-      } catch (error) {
-        console.error('Failed to load sound:', error);
-        if (isMounted.current) {
-          setSound(null);
-        }
-      }
-    };
-    loadSound();
-
-    // Clean up function to unload the sound
-    return () => {
-      isMounted.current = false;
-      if (sound) {
-        sound.unloadAsync();
-      }
-    };
-  }, [url]);
-
-  // Update playback status
-  const onPlaybackStatusUpdate = (status) => {
-    if (!isMounted.current) return;
-    setIsPlaying(status.isPlaying);
-    setIsBuffering(status.isBuffering);
-    setPositionMillis(status.positionMillis);
-    if (status.durationMillis) {
-      setDurationMillis(status.durationMillis);
-    }
     if (status.didJustFinish) {
-      setIsPlaying(false);
-      setPositionMillis(0);
-      sound.setPositionAsync(0); // Reset to beginning
+      player.seekTo(0);
     }
-  };
+  }, [status.didJustFinish]);
 
-  const handlePlayPause = async () => {
-    if (!sound) return;
+  const handlePlayPause = () => {
+    if (!url) return;
     if (isPlaying) {
-      await sound.pauseAsync();
+      player.pause();
     } else {
-      await sound.playAsync();
+      player.play();
     }
   };
 
-  const handleSeek = async (value) => {
-    if (!sound) return;
-    const newPosition = positionMillis + value;
-    await sound.setPositionAsync(Math.max(0, newPosition));
+  const handleSeek = (value) => {
+    if (!url) return;
+    player.seekTo(Math.max(0, player.currentTime + value / 1000));
   };
 
   const formatTime = (millis) => {

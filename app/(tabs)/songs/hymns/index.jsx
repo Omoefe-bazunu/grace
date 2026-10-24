@@ -9,7 +9,7 @@ import {
   ImageBackground,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router/react-navigation';
 import { router } from 'expo-router';
 import { Search } from 'lucide-react-native';
 import { useLanguage } from '../../../../contexts/LanguageContext';
@@ -17,6 +17,7 @@ import { useTheme } from '../../../../contexts/ThemeContext';
 import { SafeAreaWrapper } from '../../../../components/ui/SafeAreaWrapper';
 import { TopNavigation } from '../../../../components/TopNavigation';
 import { AppText } from '../../../../components/ui/AppText';
+import { Scrim } from '../../../../components/ui/Scrim';
 
 // Import language-specific data
 const hymnData = {
@@ -230,10 +231,7 @@ export default function HymnsScreen() {
 
   return (
     <SafeAreaWrapper>
-      <TopNavigation
-        showBackButton={true}
-        title={translations.hymnsNavTitle || 'Hymns'}
-      />
+      <TopNavigation showBackButton={true} />
       <View>
         <ImageBackground
           source={{
@@ -242,7 +240,7 @@ export default function HymnsScreen() {
           style={styles.headerImageContainer}
           resizeMode="cover"
         >
-          <View style={styles.headerOverlay} />
+          <Scrim from={0.1} to={0.75} />
           <AppText style={styles.headerTitle}>
             {translations.hymnsBannerTitle || 'Theocratic Songs of Praise'}
           </AppText>

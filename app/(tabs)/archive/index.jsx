@@ -44,10 +44,7 @@ export default function ArchiveScreen() {
         { flex: 1, backgroundColor: colors.background },
       ]}
     >
-      <TopNavigation
-        showBackButton={true}
-        title={translations.archive || 'Archive'}
-      />
+      <TopNavigation showBackButton={true} />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}

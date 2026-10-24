@@ -25,6 +25,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import debounce from 'lodash.debounce';
 import { AppText } from '../../../../components/ui/AppText';
+import { Scrim } from '../../../../components/ui/Scrim';
 // import { SERMONBG } from '../../../../assets/images';
 
 const { height } = Dimensions.get('window');
@@ -194,10 +195,7 @@ export default function TextSermonsScreen() {
 
   return (
     <SafeAreaWrapper>
-      <TopNavigation
-        showBackButton={true}
-        title={translations.sermons || 'Sermons'}
-      />
+      <TopNavigation showBackButton={true} />
 
       <ImageBackground
         source={{
@@ -205,10 +203,7 @@ export default function TextSermonsScreen() {
         }}
         style={styles.bannerImage}
       >
-        <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.8)']}
-          style={styles.bannerGradient}
-        />
+        <Scrim from={0.1} to={0.75} />
         <View style={styles.bannerText}>
           <AppText style={styles.bannerTitle}>
             {translations.textSermonsBannerTitle || 'TEXT SERMONS'}

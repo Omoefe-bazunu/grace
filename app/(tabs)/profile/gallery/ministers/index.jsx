@@ -15,11 +15,11 @@ import {
 import { getMinisters } from '../../../../../services/dataService';
 import { SafeAreaWrapper } from '../../../../../components/ui/SafeAreaWrapper';
 import { TopNavigation } from '../../../../../components/TopNavigation';
-import { LinearGradient } from 'expo-linear-gradient';
 import { AppText } from '../../../../../components/ui/AppText';
 import { useTheme } from '../../../../../contexts/ThemeContext';
 import { useLanguage } from '../../../../../contexts/LanguageContext';
 import { Phone, BadgeCheck, X, Maximize2 } from 'lucide-react-native';
+import { Scrim } from '../../../../../components/ui/Scrim';
 
 const { width, height } = Dimensions.get('window');
 
@@ -119,10 +119,7 @@ export default function MinistersGallery() {
                 }}
                 style={styles.bannerImage}
               >
-                <LinearGradient
-                  colors={['transparent', 'rgba(0,0,0,0.8)']}
-                  style={styles.bannerGradient}
-                />
+                <Scrim from={0} to={0.75} />
                 <View style={styles.bannerText}>
                   <AppText style={styles.bannerTitle}>
                     {translations.ministersBannerTitle || 'MINISTERS PROFILE'}
@@ -179,14 +176,7 @@ export default function MinistersGallery() {
                       imageStyle={{ borderRadius: 16 }}
                       resizeMode="cover"
                     >
-                      <LinearGradient
-                        colors={[
-                          'transparent',
-                          'rgba(0,0,0,0.45)',
-                          'rgba(0,0,0,0.88)',
-                        ]}
-                        style={styles.cardGradient}
-                      />
+                      <Scrim from={0.1} to={0.6} />
                       <View style={styles.expandHint}>
                         <Maximize2 size={13} color="rgba(255,255,255,0.85)" />
                       </View>
@@ -248,10 +238,7 @@ export default function MinistersGallery() {
               activeOpacity={1}
               onPress={() => setSelectedImage(null)}
             >
-              <LinearGradient
-                colors={['rgba(0,0,0,0.9)', 'black']}
-                style={StyleSheet.absoluteFill}
-              />
+              <Scrim from={0} to={0.75} />
             </TouchableOpacity>
 
             <TouchableOpacity

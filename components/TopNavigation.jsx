@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   title: {
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: '800',
     letterSpacing: -0.5,
   },

@@ -25,6 +25,7 @@ import {
 } from '../../../../services/dataService';
 import debounce from 'lodash.debounce';
 import { TopNavigation } from '../../../../components/TopNavigation';
+import { Scrim } from '../../../../components/ui/Scrim';
 
 const HEADER_IMAGE_URI =
   'https://firebasestorage.googleapis.com/v0/b/southpark-11f5d.firebasestorage.app/o/general%2FHome%2FCHOIR.jpeg?alt=media&token=b1985ef3-3d07-4d9a-897a-a1c33951d175';
@@ -203,7 +204,7 @@ export default function MusicScreen() {
           style={styles.headerImageContainer}
           resizeMode="cover"
         >
-          <View style={styles.headerOverlay} />
+          <Scrim from={0.1} to={0.75} />
           {/* ✅ Translation for Category label */}
           <AppText style={styles.headerTitle}>
             {category || translations.categoryLabel}

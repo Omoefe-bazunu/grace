@@ -10,7 +10,7 @@ import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
 import { AuthProvider } from '../contexts/AuthContext';
 import { PlayProvider } from '../contexts/PlayListContext';
 import { SafeAreaWrapper } from '../components/ui/SafeAreaWrapper';
-import { Audio } from 'expo-av';
+import { setAudioModeAsync } from 'expo-audio';
 import ErrorBoundary from '../components/ErrorBoundary';
 import MiniPlayer from '../components/MiniPlayer';
 import {
@@ -60,13 +60,12 @@ function AudioSetup() {
   useEffect(() => {
     (async () => {
       try {
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: false,
-          playsInSilentModeIOS: true,
-          staysActiveInBackground: true,
-          interruptionModeIOS: 1,
-          shouldDuckAndroid: true,
-          interruptionModeAndroid: 1,
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+          shouldPlayInBackground: true,
+          interruptionMode: 'doNotMix',
+          interruptionModeAndroid: 'doNotMix',
         });
       } catch (_) {}
     })();

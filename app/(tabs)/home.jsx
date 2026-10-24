@@ -11,6 +11,7 @@ import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext'; // ✅ Added Language Hook
 import { SafeAreaWrapper } from '../../components/ui/SafeAreaWrapper';
+import { Scrim } from '../../components/ui/Scrim';
 import { TopNavigation } from '../../components/TopNavigation';
 import { AppText } from '../../components/ui/AppText';
 import {
@@ -25,7 +26,6 @@ import {
   Brain,
   MapPin,
 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -148,10 +148,7 @@ export default function HomeScreen() {
         >
           <Image source={{ uri: card.image }} style={styles.cardImage} />
 
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.9)']}
-            style={styles.cardGradient}
-          />
+          <Scrim from={0.1} to={0.8} />
 
           <View style={styles.cardContent}>
             <View style={[styles.iconBadge, { backgroundColor: card.accent }]}>
@@ -189,10 +186,7 @@ export default function HomeScreen() {
             }}
             style={styles.heroImage}
           />
-          <LinearGradient
-            colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.8)']}
-            style={styles.heroGradient}
-          />
+          <Scrim from={0} to={0.9} />
           <View style={styles.heroTextContainer}>
             <AppText style={styles.heroLabel}>
               {translations.heroLabel || "GOD'S KINGDOM SOCIETY"}

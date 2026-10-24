@@ -165,10 +165,7 @@ export default function DailyGuideScreen() {
   if (loading) {
     return (
       <SafeAreaWrapper>
-        <TopNavigation
-          title={translations.dailyGuideTitle || 'Daily Guide'}
-          showBackButton={true}
-        />
+        <TopNavigation showBackButton={true} />
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
@@ -178,10 +175,7 @@ export default function DailyGuideScreen() {
 
   return (
     <SafeAreaWrapper>
-      <TopNavigation
-        showBackButton={true}
-        title={translations.dailyGuideTitle || 'Daily Guide'}
-      />
+      <TopNavigation showBackButton={true} />
 
       {/* Header with Calendar */}
       <View style={styles.header}>

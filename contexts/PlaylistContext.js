@@ -4,9 +4,8 @@ import React, {
   useEffect,
   useRef,
   useContext,
-  useCallback,
 } from 'react';
-import { Audio } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { Alert } from 'react-native';
 
 const PlayContext = createContext();
@@ -24,66 +23,84 @@ export const PlayProvider = ({ children }) => {
   const [duration, setDuration] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
 
-  const soundRef = useRef(null);
+  const playerRef = useRef(null);
+  const subRef = useRef(null);
   const isMounted = useRef(true);
+
+  // Always-fresh values for the status listener (avoids stale closures)
+  const stateRef = useRef({ isLooping, currentIndex, playlist });
+  stateRef.current = { isLooping, currentIndex, playlist };
+  const handlersRef = useRef({});
 
   useEffect(() => {
     isMounted.current = true;
     configureAudioMode();
     return () => {
       isMounted.current = false;
+      releasePlayer();
     };
   }, []);
 
   const configureAudioMode = async () => {
     try {
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        staysActiveInBackground: true,
-        playsInSilentModeIOS: true,
-        shouldDuckAndroid: true,
-        playThroughEarpieceAndroid: false,
+      await setAudioModeAsync({
+        allowsRecording: false,
+        shouldPlayInBackground: true,
+        playsInSilentMode: true,
+        interruptionMode: 'duckOthers',
+        shouldRouteThroughEarpiece: false,
       });
     } catch (error) {
       console.error('Audio Mode Setup Error:', error);
     }
   };
 
-  const onPlaybackStatusUpdate = useCallback(
-    (status) => {
-      if (!status.isLoaded) {
-        if (status.error) setIsLoading(false);
-        return;
+  const releasePlayer = () => {
+    try {
+      subRef.current?.remove();
+      subRef.current = null;
+      if (playerRef.current) {
+        playerRef.current.pause();
+        playerRef.current.remove();
+        playerRef.current = null;
       }
-      setPosition(status.positionMillis);
-      setDuration(status.durationMillis || 1);
-      setIsPlaying(status.isPlaying);
+    } catch (e) {
+      console.log('Error releasing player:', e);
+    }
+  };
+
+  const createStatusHandler = () => {
+    let finishHandled = false;
+
+    return (status) => {
+      if (!isMounted.current || !status.isLoaded) return;
+
+      setPosition((status.currentTime || 0) * 1000);
+      setDuration(status.duration ? status.duration * 1000 : 1);
+      setIsPlaying(status.playing);
       setIsLoading(status.isBuffering);
 
-      if (status.didJustFinish && !status.isLooping) {
+      if (status.didJustFinish) {
+        if (finishHandled) return;
+        finishHandled = true;
+
+        const { isLooping, currentIndex, playlist } = stateRef.current;
         if (isLooping) {
-          replayCurrent();
+          handlersRef.current.replayCurrent();
+        } else if (currentIndex < playlist.length - 1) {
+          handlersRef.current.playNext();
         } else {
-          if (currentIndex < playlist.length - 1) {
-            playNext();
-          } else {
-            setIsPlaying(false);
-            if (soundRef.current) {
-              soundRef.current.setPositionAsync(0);
-              soundRef.current.pauseAsync();
-            }
+          setIsPlaying(false);
+          if (playerRef.current) {
+            playerRef.current.seekTo(0);
+            playerRef.current.pause();
           }
         }
+      } else if (status.playing) {
+        finishHandled = false;
       }
-    },
-    [isLooping, currentIndex, playlist]
-  );
-
-  useEffect(() => {
-    if (sound) {
-      sound.setOnPlaybackStatusUpdate(onPlaybackStatusUpdate);
-    }
-  }, [sound, onPlaybackStatusUpdate]);
+    };
+  };
 
   const playSong = async (song, newPlaylist = null) => {
     try {
@@ -92,7 +109,7 @@ export const PlayProvider = ({ children }) => {
       if (newPlaylist) {
         setPlaylist(newPlaylist);
         const index = newPlaylist.findIndex(
-          (s) => (s.songId || s.id) === (song.songId || song.id)
+          (s) => (s.songId || s.id) === (song.songId || song.id),
         );
         setCurrentIndex(index !== -1 ? index : 0);
       } else if (playlist.length === 0) {
@@ -100,23 +117,24 @@ export const PlayProvider = ({ children }) => {
         setCurrentIndex(0);
       }
 
-      if (soundRef.current) {
-        await soundRef.current.unloadAsync();
-        soundRef.current = null;
-        setSound(null);
-      }
+      releasePlayer();
+      setSound(null);
 
       setCurrentSong(song);
       setMiniPlayerVisible(true);
 
-      const { sound: newSound } = await Audio.Sound.createAsync(
+      const player = createAudioPlayer(
         { uri: song.audioUrl },
-        { shouldPlay: true },
-        onPlaybackStatusUpdate
+        { updateInterval: 500 },
       );
+      playerRef.current = player;
+      subRef.current = player.addListener(
+        'playbackStatusUpdate',
+        createStatusHandler(),
+      );
+      player.play();
 
-      soundRef.current = newSound;
-      setSound(newSound);
+      setSound(player);
       setIsPlaying(true);
     } catch (error) {
       console.error('Play Song Error:', error);
@@ -127,10 +145,13 @@ export const PlayProvider = ({ children }) => {
   };
 
   const togglePlayPause = async () => {
-    if (!soundRef.current) return;
-    isPlaying
-      ? await soundRef.current.pauseAsync()
-      : await soundRef.current.playAsync();
+    const player = playerRef.current;
+    if (!player) return;
+    if (player.playing) {
+      player.pause();
+    } else {
+      player.play();
+    }
   };
 
   const playNext = async () => {
@@ -157,20 +178,23 @@ export const PlayProvider = ({ children }) => {
     await playSong(playlist[prevIndex]);
   };
 
+  // millis in, like before
   const seek = async (millis) => {
-    if (soundRef.current) await soundRef.current.setPositionAsync(millis);
+    if (playerRef.current) {
+      await playerRef.current.seekTo(Math.max(0, millis) / 1000);
+    }
   };
 
   const replayCurrent = async () => {
-    if (soundRef.current) await soundRef.current.replayAsync();
+    if (playerRef.current) {
+      await playerRef.current.seekTo(0);
+      playerRef.current.play();
+    }
   };
 
   const closePlayer = async () => {
-    if (soundRef.current) {
-      await soundRef.current.unloadAsync();
-      soundRef.current = null;
-      setSound(null);
-    }
+    releasePlayer();
+    setSound(null);
     setMiniPlayerVisible(false);
     setIsPlaying(false);
     setCurrentSong(null); // This clears the player memory
@@ -179,6 +203,8 @@ export const PlayProvider = ({ children }) => {
   const toggleLoop = () => {
     setIsLooping((prev) => !prev);
   };
+
+  handlersRef.current = { playNext, replayCurrent };
 
   return (
     <PlayContext.Provider

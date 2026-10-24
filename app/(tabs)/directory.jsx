@@ -320,7 +320,6 @@ export default function DirectoryScreen() {
     <SafeAreaWrapper>
       <TopNavigation
         showBackButton
-        title={translations.directory || 'Directory'}
         rightComponent={
           <TouchableOpacity
             onPress={onRefresh}
@@ -410,7 +409,7 @@ export default function DirectoryScreen() {
                 </AppText>
               </TouchableOpacity>
             </View>
-            <AppText style={{ fontSize: 12, color: colors.textSecondary }}>
+            <AppText style={{ fontSize: 10, color: colors.textSecondary }}>
               {filteredBranches.length} branch
               {filteredBranches.length !== 1 ? 'es' : ''}
               {userLocation ? ' · sorted by distance' : ''}

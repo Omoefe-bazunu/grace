@@ -205,10 +205,7 @@ export default function NoticesScreen() {
 
   return (
     <SafeAreaWrapper>
-      <TopNavigation
-        showBackButton={true}
-        title={translations.noticesNavTitle || 'Notices'}
-      />
+      <TopNavigation showBackButton={true} />
 
       {/* Fullscreen Image Viewer Modal */}
       <Modal visible={!!selectedImage} transparent={true} animationType="fade">

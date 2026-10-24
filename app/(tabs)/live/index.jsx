@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -13,7 +13,7 @@ import {
   Platform,
   Modal,
 } from 'react-native';
-import { Video, ResizeMode } from 'expo-av';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { router } from 'expo-router';
 import {
   RefreshCw,
@@ -214,6 +214,37 @@ function DatePickerModal({ visible, onClose, onSelect, selectedDate, colors }) {
         </TouchableOpacity>
       </TouchableOpacity>
     </Modal>
+  );
+}
+
+// ─── HLS Player (expo-video) ──────────────────────────────────────────────────
+function HLSVideo({ uri, style, onLoadStart, onReady, onError }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+    p.muted = false;
+    p.play();
+  });
+
+  useEffect(() => {
+    onLoadStart?.();
+    if (player.status === 'readyToPlay') onReady?.();
+
+    const sub = player.addListener('statusChange', ({ status, error }) => {
+      if (status === 'readyToPlay') onReady?.();
+      else if (status === 'error') onError?.(error);
+    });
+    return () => sub.remove();
+  }, [player]);
+
+  return (
+    <VideoView
+      player={player}
+      style={style}
+      contentFit="contain"
+      nativeControls
+      allowsFullscreen
+      allowsPictureInPicture
+    />
   );
 }
 
@@ -436,16 +467,11 @@ export default function LiveStreamScreen() {
 
   const renderHLSPlayer = (stream) => (
     <View style={styles.videoContainer}>
-      <Video
-        source={{ uri: stream.streamUrl }}
+      <HLSVideo
+        uri={stream.streamUrl}
         style={styles.videoPlayer}
-        resizeMode={ResizeMode.CONTAIN}
-        shouldPlay={true}
-        isLooping={false}
-        isMuted={false}
-        useNativeControls={true}
         onLoadStart={() => handleVideoLoadStart(stream.id)}
-        onReadyForDisplay={() => handleVideoLoad(stream.id)}
+        onReady={() => handleVideoLoad(stream.id)}
         onError={() => handleVideoError(stream.id)}
       />
       {videoLoading[stream.id] && (

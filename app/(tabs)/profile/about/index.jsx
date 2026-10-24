@@ -114,10 +114,7 @@ export default function AboutScreen() {
 
   return (
     <SafeAreaWrapper style={{ backgroundColor: colors.background }}>
-      <TopNavigation
-        showBackButton={true}
-        title={translations.aboutUsNav || 'About Us'}
-      />
+      <TopNavigation showBackButton={true} />
       <ScrollView showsVerticalScrollIndicator={false}>
         <LinearGradient
           colors={[colors.primary, colors.primary + 'CC']}

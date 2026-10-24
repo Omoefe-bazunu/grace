@@ -7,6 +7,7 @@ import {
   Share,
   Dimensions,
   Animated,
+  Linking,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import YoutubeIframe from 'react-native-youtube-iframe';
@@ -20,12 +21,15 @@ import { AppText } from './ui/AppText';
 const { width } = Dimensions.get('window');
 const VIDEO_HEIGHT = width * 0.5625;
 
+// Now also handles /live/ and /shorts/ links
 const getYouTubeId = (url) => {
   if (!url) return null;
   const regExp =
-    /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+    /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|live\/|shorts\/|watch\?v=|\&v=)([^#\&\?]*).*/;
   const match = url.match(regExp);
-  return match && match[2].length === 11 ? match[2] : url;
+  if (match && match[2].length === 11) return match[2];
+  // Stored value may already be a bare 11-character ID
+  return url.length === 11 ? url : null;
 };
 
 const isEscapeAttempt = (url) => {
@@ -158,6 +162,7 @@ export default function VideoPlayerScreen({
   const [video, setVideo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isVideoReady, setIsVideoReady] = useState(false);
+  const [playerError, setPlayerError] = useState(null);
 
   const { translations } = useLanguage();
   const { colors } = useTheme();
@@ -175,6 +180,16 @@ export default function VideoPlayerScreen({
     };
     load();
   }, [id]);
+
+  const rawUrl = video ? urlFields.map((f) => video[f]).find(Boolean) : null;
+  const ytId = getYouTubeId(rawUrl);
+
+  // Never let the skeleton spin forever
+  useEffect(() => {
+    if (!ytId || isVideoReady || playerError) return;
+    const t = setTimeout(() => setPlayerError('timeout'), 15000);
+    return () => clearTimeout(t);
+  }, [ytId, isVideoReady, playerError]);
 
   const handleShare = async () => {
     if (!video) return;
@@ -204,9 +219,6 @@ export default function VideoPlayerScreen({
     );
   }
 
-  const rawUrl = urlFields.map((f) => video[f]).find(Boolean);
-  const ytId = getYouTubeId(rawUrl);
-
   return (
     <SafeAreaWrapper
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -223,15 +235,27 @@ export default function VideoPlayerScreen({
               height={VIDEO_HEIGHT}
               width={width}
               play={true}
-              onReady={() => setIsVideoReady(true)}
+              onReady={() => {
+                setIsVideoReady(true);
+                setPlayerError(null);
+              }}
+              onError={(e) => {
+                console.log(
+                  'YT player error:',
+                  e,
+                  '| id:',
+                  ytId,
+                  '| raw:',
+                  rawUrl,
+                );
+                setPlayerError(String(e));
+              }}
               initialPlayerParams={{
                 controls: true,
                 modestbranding: true,
                 rel: false,
                 iv_load_policy: 3,
                 fs: true,
-                showinfo: 0,
-                end: 0,
               }}
               webViewProps={{
                 onShouldStartLoadWithRequest: (request) => {
@@ -246,7 +270,27 @@ export default function VideoPlayerScreen({
                 injectedJavaScript: injectCSS,
               }}
             />
-            {!isVideoReady && <PlayerPlaceholder />}
+            {!isVideoReady && !playerError && <PlayerPlaceholder />}
+            {!!playerError && !isVideoReady && (
+              <View style={styles.playerErrorOverlay}>
+                <AppText style={styles.playerErrorText}>
+                  Video could not be loaded in the app
+                </AppText>
+                <AppText style={styles.playerErrorCode}>
+                  ({playerError})
+                </AppText>
+                <TouchableOpacity
+                  style={styles.playerErrorBtn}
+                  onPress={() =>
+                    Linking.openURL(`https://www.youtube.com/watch?v=${ytId}`)
+                  }
+                >
+                  <AppText style={styles.playerErrorBtnText}>
+                    Watch on YouTube
+                  </AppText>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         ) : (
           <AppText style={{ color: '#fff', textAlign: 'center' }}>
@@ -298,6 +342,34 @@ const styles = StyleSheet.create({
     height: '100%',
     zIndex: 10,
   },
+  playerErrorOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    zIndex: 20,
+  },
+  playerErrorText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  playerErrorCode: {
+    color: '#fff',
+    fontSize: 12,
+    opacity: 0.6,
+    marginBottom: 14,
+  },
+  playerErrorBtn: {
+    backgroundColor: '#FF0000',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  playerErrorBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   videoInfo: { padding: 20, alignItems: 'center' },
   title: {
     fontSize: 20,
