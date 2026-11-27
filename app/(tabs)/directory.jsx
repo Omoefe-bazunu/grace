@@ -87,6 +87,8 @@ export default function DirectoryScreen() {
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [viewMode, setViewMode] = useState('list');
   const [userLocation, setUserLocation] = useState(null);
+  const [mapLoaded, setMapLoaded] = useState(false);
+  const [mapTimedOut, setMapTimedOut] = useState(false);
   const [region, setRegion] = useState({
     latitude: 5.5167,
     longitude: 5.75,
@@ -113,12 +115,28 @@ export default function DirectoryScreen() {
     }
   };
 
+  useEffect(() => {
+    if (viewMode !== 'map') return;
+    setMapLoaded(false);
+    setMapTimedOut(false);
+    const t = setTimeout(() => setMapTimedOut(true), 10000);
+    return () => clearTimeout(t);
+  }, [viewMode]);
+
   const fetchData = async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
     try {
       const data = await getDirectories();
       setDirectories(data);
       const first = data.find((d) => d.latitude);
+      console.log(
+        'DIR coords:',
+        typeof first?.latitude,
+        first?.latitude,
+        first?.longitude,
+        'branches with coords:',
+        data.filter((d) => d.latitude).length,
+      );
       if (first) {
         setRegion({
           latitude: first.latitude,
@@ -188,17 +206,38 @@ export default function DirectoryScreen() {
 
   const handleSelectBranch = (item) => {
     setSelectedBranch(item);
-    if (item.latitude && mapRef.current) {
-      mapRef.current.animateToRegion(
-        {
-          latitude: item.latitude,
-          longitude: item.longitude,
-          latitudeDelta: 0.02,
-          longitudeDelta: 0.02,
-        },
-        500,
-      );
+
+    if (!item?.latitude || !item?.longitude || !mapRef.current) {
+      console.log('Cannot animate — missing coords or mapRef', {
+        hasLat: !!item?.latitude,
+        hasLng: !!item?.longitude,
+        hasRef: !!mapRef.current,
+      });
+      return;
     }
+
+    const lat = Number(item.latitude);
+    const lng = Number(item.longitude);
+
+    if (isNaN(lat) || isNaN(lng)) {
+      console.log('Invalid coords', item.latitude, item.longitude);
+      return;
+    }
+
+    console.log('Animating to:', item.name, lat, lng);
+
+    // Small delay helps on Android
+    setTimeout(() => {
+      mapRef.current?.animateToRegion(
+        {
+          latitude: lat,
+          longitude: lng,
+          latitudeDelta: 0.012,
+          longitudeDelta: 0.012,
+        },
+        450,
+      );
+    }, 100);
   };
 
   const handleGetDirections = (item) => {
@@ -423,63 +462,50 @@ export default function DirectoryScreen() {
       ) : (
         <View style={{ flex: 1 }}>
           {/* Map view */}
+          {/* Map view */}
           {viewMode === 'map' && hasAnyCoords && (
             <View style={styles.mapContainer}>
               <MapView
                 ref={mapRef}
                 provider={PROVIDER_GOOGLE}
-                style={styles.map}
-                region={region}
-                showsUserLocation
-                showsMyLocationButton
-                showsCompass
+                style={{ flex: 1 }}
+                initialRegion={{
+                  latitude: 5.8899743,
+                  longitude: 5.6819322,
+                  latitudeDelta: 0.5,
+                  longitudeDelta: 0.5,
+                }}
+                onMapReady={() => {
+                  setMapLoaded(true);
+                  console.log('MAP: ready');
+                }}
+                onMapLoaded={() => {
+                  setMapLoaded(true);
+                  console.log('MAP: tiles loaded');
+                }}
+                showsUserLocation={!!userLocation}
+                showsMyLocationButton={false}
               >
-                {filteredBranches.map((marker) =>
-                  marker.latitude ? (
-                    <Marker
-                      key={marker.id}
-                      coordinate={{
-                        latitude: marker.latitude,
-                        longitude: marker.longitude,
-                      }}
-                      pinColor={
-                        selectedBranch?.id === marker.id
-                          ? '#e74c3c'
-                          : colors.primary
-                      }
-                      onPress={() => setSelectedBranch(marker)}
-                    >
-                      <Callout tooltip={false}>
-                        <View style={styles.callout}>
-                          <AppText style={styles.calloutTitle}>
-                            {marker.name}
-                          </AppText>
-                          <AppText style={styles.calloutAddress}>
-                            {marker.address}
-                          </AppText>
-                          {userLocation && (
-                            <AppText
-                              style={[
-                                styles.calloutDistance,
-                                { color: colors.primary },
-                              ]}
-                            >
-                              📍{' '}
-                              {formatDistance(
-                                getDistance(
-                                  userLocation.latitude,
-                                  userLocation.longitude,
-                                  marker.latitude,
-                                  marker.longitude,
-                                ),
-                              )}
-                            </AppText>
-                          )}
-                        </View>
-                      </Callout>
-                    </Marker>
-                  ) : null,
-                )}
+                {sortedBranches
+                  .filter((b) => b.latitude != null && b.longitude != null)
+                  .map((branch) => {
+                    const lat = Number(branch.latitude);
+                    const lng = Number(branch.longitude);
+                    if (isNaN(lat) || isNaN(lng)) return null;
+
+                    const isSelected = selectedBranch?.id === branch.id;
+
+                    return (
+                      <Marker
+                        key={branch.id}
+                        coordinate={{ latitude: lat, longitude: lng }}
+                        title={branch.name}
+                        description={branch.address}
+                        pinColor={isSelected ? colors.primary : '#E74C3C'}
+                        onPress={() => handleSelectBranch(branch)}
+                      />
+                    );
+                  })}
               </MapView>
             </View>
           )}
@@ -625,4 +651,22 @@ const styles = StyleSheet.create({
   calloutTitle: { fontSize: 14, fontWeight: 'bold', marginBottom: 3 },
   calloutAddress: { fontSize: 12, color: '#666', marginBottom: 4 },
   calloutDistance: { fontSize: 12, fontWeight: '600' },
+  mapErrorOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  mapErrorTitle: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  mapErrorText: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 13,
+    textAlign: 'center',
+  },
 });

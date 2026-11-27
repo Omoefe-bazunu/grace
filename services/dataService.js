@@ -944,6 +944,81 @@ export const deleteDirectoryEntry = async (id) => {
   }
 };
 
+// === CHOIR MATERIALS ===
+
+/**
+ * GET /api/choir  (paginated, alphabetical)
+ */
+export const getChoirMaterialsPaginated = async (limit = 15, after = null) => {
+  try {
+    const params = { limit };
+    if (after) params.after = after;
+
+    const response = await apiClient.get('choir', params);
+
+    return {
+      materials: response.data.materials || [],
+      hasMore: response.data.pagination?.hasMore || false,
+      nextCursor: response.data.pagination?.nextCursor || null,
+    };
+  } catch (err) {
+    console.error('Error fetching choir materials:', err);
+    return { materials: [], hasMore: false, nextCursor: null };
+  }
+};
+
+/**
+ * GET /api/choir/:id
+ */
+export const getChoirMaterial = async (id) => {
+  try {
+    const response = await apiClient.get(`choir/${id}`);
+    return response.data;
+  } catch (err) {
+    console.error('Error fetching choir material:', err);
+    return null;
+  }
+};
+
+/**
+ * POST /api/choir  (Admin)
+ */
+export const createChoirMaterial = async (payload) => {
+  try {
+    const response = await apiClient.post('choir', payload);
+    return response.data;
+  } catch (err) {
+    console.error('Error creating choir material:', err);
+    throw err;
+  }
+};
+
+/**
+ * PUT /api/choir/:id  (Admin)
+ */
+export const updateChoirMaterial = async (id, payload) => {
+  try {
+    const response = await apiClient.put(`choir/${id}`, payload);
+    return response.data;
+  } catch (err) {
+    console.error('Error updating choir material:', err);
+    throw err;
+  }
+};
+
+/**
+ * DELETE /api/choir/:id  (Admin)
+ */
+export const deleteChoirMaterial = async (id) => {
+  try {
+    const response = await apiClient.delete(`choir/${id}`);
+    return response.data;
+  } catch (err) {
+    console.error('Error deleting choir material:', err);
+    throw err;
+  }
+};
+
 /**
  * Periodically polls for new contact messages.
  */

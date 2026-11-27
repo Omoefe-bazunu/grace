@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 40,
-    paddingBottom: 100,
+    paddingBottom: 120, // extra space so content doesn't sit under the button
   },
   glowContainer: {
     width: 200,
@@ -122,12 +122,12 @@ const styles = StyleSheet.create({
     bottom: 50,
     left: 0,
     right: 0,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
+    alignItems: 'center', // ← centers the button horizontally
     paddingHorizontal: 40,
   },
   nextButton: {
+    width: '100%', // ← spreads across the available width
+    maxWidth: 320, // optional max width so it doesn't get too wide on tablets
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -135,14 +135,15 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   nextButtonGradient: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    height: 56,
+    borderRadius: 28, // ← rounded rectangle (pill shape)
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 24,
   },
   nextButtonText: {
     fontWeight: 'bold',
-    fontSize: 12,
+    fontSize: 16,
+    letterSpacing: 1,
   },
 });

@@ -121,6 +121,13 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="choir"
+        options={{
+          href: null, // ← this hides it from the tab bar
+          title: translations.Choir || 'Choir',
+        }}
+      />
     </Tabs>
   );
 }

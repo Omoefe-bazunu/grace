@@ -121,6 +121,15 @@ export default function HomeScreen() {
       icon: Video,
       accent: '#8B5CF6',
     },
+    {
+      title: translations.homeCardTitleChoir,
+      subtitle: translations.homeCardSubtitleChoir,
+      image:
+        'https://firebasestorage.googleapis.com/v0/b/southpark-11f5d.firebasestorage.app/o/choir%2FMelody%20in%20Purple%20and%20Gold%20(1).png?alt=media&token=00d0275c-58b0-403e-8852-d2f9a42a665b',
+      path: '/choir',
+      icon: Music,
+      accent: '#0eac62',
+    },
   ];
 
   const renderCard = (card, index) => {

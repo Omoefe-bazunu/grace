@@ -57,14 +57,13 @@ export default function AdminDashboardScreen() {
       icon: <PlayCircle size={32} color="#1E3A8A" />,
       onPress: () => router.push('/(tabs)/profile/admin/upload/sermonVideo'),
     },
-    // {
-    //   id: 'upload-daily-devotional',
-    //   title: 'Daily Devotional',
-    //   description: 'Add daily devotional guide',
-    //   icon: <BookOpen size={32} color="#1E3A8A" />,
-    //   onPress: () =>
-    //     router.push('/(tabs)/profile/admin/upload/dailyDevotional'),
-    // },
+    {
+      id: 'upload-choir-repo',
+      title: 'Choir Repository',
+      description: 'Update Choir Repository',
+      icon: <Music size={32} color="#1E3A8A" />,
+      onPress: () => router.push('/(tabs)/profile/admin/choir'),
+    },
     {
       id: 'upload-song',
       title: 'Upload Song',
