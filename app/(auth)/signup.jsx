@@ -223,6 +223,8 @@
 //     fontWeight: 'bold',
 //   },
 // });
+
+/////// NO SCREEN UI
 import { Text, View } from 'react-native';
 import React, { Component } from 'react';
 

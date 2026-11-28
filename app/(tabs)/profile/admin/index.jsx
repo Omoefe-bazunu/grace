@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -15,12 +15,9 @@ import {
   Brain,
   Music,
   Video,
-  Bell,
   Mic,
   FileText,
   PlayCircle,
-  BookOpen,
-  Podcast,
   Image as ImageIcon,
   LogOut,
   Send,
@@ -29,11 +26,45 @@ import {
 import { useAuth } from '../../../../contexts/AuthContext';
 import { TopNavigation } from '../../../../components/TopNavigation';
 import { SafeAreaWrapper } from '../../../../components/ui/SafeAreaWrapper';
-import { SendIcon } from 'lucide-react';
-import { MapMarker } from 'react-native-maps';
+import { apiClient } from '../../../../utils/api'; // if this errors, use: import apiClient from '../../../../utils/api';
+
+// Which role unlocks which card. Cards not listed here are "general" only.
+const ACTION_ROLE = {
+  'upload-choir-repo': 'choir',
+  'quiz-resource': 'quizResources',
+  'quiz-help-questions': 'quizResources',
+  'upload-notices': 'notices',
+  'read-notices': 'notices',
+  'upload-video': 'animations',
+};
 
 export default function AdminDashboardScreen() {
   const { user, isLoading, logout } = useAuth();
+
+  const [roles, setRoles] = useState({});
+  const [rolesLoading, setRolesLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user?.email) {
+      setRolesLoading(false);
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiClient.get('admin/roles');
+        if (active) setRoles(res.data || {});
+      } catch (e) {
+        console.error('Roles fetch error:', e);
+        if (active) setRoles({});
+      } finally {
+        if (active) setRolesLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.email]);
 
   const adminActions = [
     {
@@ -130,14 +161,6 @@ export default function AdminDashboardScreen() {
       icon: <FileText size={32} color="#7C3AED" />,
       onPress: () => router.push('/(tabs)/profile/admin/contentmanager'),
     },
-    // {
-    //   id: 'manage-live-streams',
-    //   title: 'Live Streams',
-    //   description: 'Manage live streaming services',
-    //   icon: <Podcast size={32} color="#1E3A8A" />,
-    //   onPress: () => router.push('/(tabs)/profile/admin/livestreammanager'),
-    // },
-
     {
       id: 'gallery-management',
       title: 'Gallery Management',
@@ -161,7 +184,17 @@ export default function AdminDashboardScreen() {
     },
   ];
 
-  if (isLoading) {
+  // General admins see everything; other roles only see their own cards.
+  const visibleActions = adminActions.filter((a) => {
+    if (a.id === 'logout') return true;
+    if (roles.general) return true;
+    const needed = ACTION_ROLE[a.id];
+    return !!needed && !!roles[needed];
+  });
+
+  const hasAnyAccess = visibleActions.some((a) => a.id !== 'logout');
+
+  if (isLoading || rolesLoading) {
     return (
       <View style={styles.centeredContainer}>
         <ActivityIndicator size="large" color="#1E3A8A" />
@@ -211,8 +244,15 @@ export default function AdminDashboardScreen() {
           <Text style={styles.welcomeSubtitle}>{user?.email}</Text>
         </View>
 
+        {!hasAnyAccess && (
+          <Text style={styles.noAccessText}>
+            Your account doesn't have admin access yet. Contact the main
+            administrator.
+          </Text>
+        )}
+
         <View style={styles.actionsGrid}>
-          {adminActions.map((action, index) => (
+          {visibleActions.map((action, index) => (
             <TouchableOpacity
               key={action.id}
               style={[
@@ -324,6 +364,12 @@ const styles = StyleSheet.create({
   welcomeSubtitle: {
     fontSize: 16,
     color: '#E5E7EB',
+  },
+  noAccessText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    marginBottom: 20,
   },
   actionsGrid: {
     flexDirection: 'row',
